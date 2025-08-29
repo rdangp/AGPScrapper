@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Browser Web Scraper (No Frameworks)</title>
+  <style>
+    :root {
+      --bg: #0f172a;      /* slate-900 */
+      --panel: #111827;   /* gray-900 */
+      --muted: #94a3b8;   /* slate-400 */
+      --text: #e5e7eb;    /* gray-200 */
+      --brand: #22d3ee;   /* cyan-400 */
+      --accent: #a78bfa;  /* violet-400 */
+      --ok: #34d399;      /* emerald-400 */
+      --warn: #f59e0b;    /* amber-500 */
+      --err: #f87171;     /* red-400 */
+      --card: #0b1220;    /* deep */
+      --border: #1f2937;  /* gray-800 */
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background: radial-gradient(1000px 600px at 10% -10%, #1e293b, transparent),
+                  radial-gradient(800px 500px at 90% 10%, #1f2937, transparent),
+                  var(--bg);
+      color: var(--text);
+    }
+    .container { max-width: 1000px; margin: 32px auto; padding: 0 16px; }
+    .title {
+      font-size: clamp(20px, 3.4vw, 36px);
+      font-weight: 800; letter-spacing: -0.02em; margin-bottom: 6px;
+      background: linear-gradient(90deg, var(--brand), var(--accent));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .subtitle { color: var(--muted); margin-bottom: 18px; }
+    .panel {
+      background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+      border: 1px solid var(--border); border-radius: 16px; padding: 16px; backdrop-filter: blur(4px);
+      box-shadow: 0 10px 30px rgba(0,0,0,.3);
+    }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 860px) {
+      .grid { grid-template-columns: 1fr 1fr; }
+    }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    input, textarea, select {
+      width: 100%; border: 1px solid var(--border); background: #0b1220; color: var(--text);
+      padding: 10px 12px; border-radius: 10px; outline: none; transition: border-color .2s;
+    }
+    textarea { min-height: 120px; resize: vertical; }
+    input:focus, textarea:focus, select:focus { border-color: var(--brand); }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    button {
+      border: 1px solid var(--border); background: #0b1220; color: var(--text);
+      padding: 10px 14px; border-radius: 999px; cursor: pointer; font-weight: 600;
+      transition: transform .06s ease, border-color .2s, background .2s;
+    }
+    button:hover { transform: translateY(-1px); border-color: var(--brand); }
+    .primary { background: linear-gradient(90deg, #0ea5e9, #8b5cf6); border-color: transparent; }
+    .good { border-color: #065f46; background: #064e3b; }
+    .warn { border-color: #78350f; background: #451a03; }
+    .danger { border-color: #7f1d1d; background: #450a0a; }
+    .muted { opacity: .8; }
+
+    .status { font-size: 13px; color: var(--muted); margin-top: 8px; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 14px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; }
+    tbody tr:hover { background: rgba(255,255,255,.03); }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+    .pill { font-size: 11px; padding: 2px 8px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); }
+    .footer { margin: 28px 0 10px; color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1 class="title">Browser Web Scraper</h1>
+    <p class="subtitle">Scrape data using CSS selectors — right in your browser. Export to CSV/JSON.</p>
+
+    <div class="panel">
+      <div class="grid">
+        <div>
+          <label for="url">Target URL (must allow CORS)</label>
+          <input id="url" type="url" placeholder="https://example.com" />
+        </div>
+        <div>
+          <label for="selector">CSS Selector</label>
+          <input id="selector" type="text" placeholder="article h2 a, .product-card, table tr" value="a" />
+        </div>
+        <div class="row">
+          <div>
+            <label for="extract">Extract</label>
+            <select id="extract">
+              <option value="text">Text</option>
+              <option value="html">Inner HTML</option>
+              <option value="href">href</option>
+              <option value="src">src</option>
+              <option value="attr">Custom attribute…</option>
+            </select>
+          </div>
+          <div>
+            <label for="attrName">Attribute Name (if custom)</label>
+            <input id="attrName" type="text" placeholder="data-price, title, content" disabled />
+          </div>
+        </div>
+        <div>
+          <label for="limit">Max items (0 = no limit)</label>
+          <input id="limit" type="number" min="0" step="1" value="0" />
+        </div>
+        <div>
+          <label>&nbsp;</label>
+          <div style="display:flex;gap:10px;align-items:center;">
+            <input id="useProxy" type="checkbox" />
+            <span class="pill">Use proxy for preview (<span class="code">cors.isomorphic-git.org</span>)</span>
+          </div>
+        </div>
+      </div>
+      <div class="btns">
+        <button class="primary" id="btnFetch">Fetch & Scrape URL</button>
+        <button id="btnScrapeDom">Scrape This Page (DOM)</button>
+        <button id="btnPaste">Paste Raw HTML…</button>
+        <button class="good" id="btnCSV">Export CSV</button>
+        <button class="good" id="btnJSON">Export JSON</button>
+        <button class="danger" id="btnClear">Clear</button>
+      </div>
+      <div class="status" id="status">Ready.</div>
+
+      <div id="results"></div>
+    </div>
+
+    <p class="footer">Tip: If a site blocks cross‑origin requests, use “Scrape This Page (DOM)” after navigating there, or paste the page's HTML. Be sure to follow the site's Terms of Service.</p>
+  </div>
+
+  <dialog id="pasteDialog">
+    <form method="dialog" class="panel" style="min-width: min(900px, 96vw);">
+      <h3 style="margin-top:0;">Paste HTML</h3>
+      <label for="pasteArea">HTML source to parse</label>
+      <textarea id="pasteArea" placeholder="Paste HTML here…"></textarea>
+      <div class="btns" style="justify-content:flex-end;">
+        <button value="cancel">Cancel</button>
+        <button class="primary" id="btnParseHTML" value="default">Parse & Scrape</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    // Utility: safe text
+    const esc = (s='') => String(s)
+      .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+
+    const qs = sel => document.querySelector(sel);
+    const $status = qs('#status');
+    const $results = qs('#results');
+
+    const state = { rows: [], lastSource: null };
+
+    function setStatus(msg, type='info') {
+      const color = type === 'ok' ? 'var(--ok)'
+                  : type === 'warn' ? 'var(--warn)'
+                  : type === 'err' ? 'var(--err)' : 'var(--muted)';
+      $status.innerHTML = `<span style="color:${color}">●</span> ${esc(msg)}`;
+    }
+
+    function readControls() {
+      const url = qs('#url').value.trim();
+      const selector = qs('#selector').value.trim();
+      const extract = qs('#extract').value;
+      const attrName = qs('#attrName').value.trim();
+      const limit = Math.max(0, parseInt(qs('#limit').value || '0', 10));
+      const useProxy = qs('#useProxy').checked;
+      return { url, selector, extract, attrName, limit, useProxy };
+    }
+
+    function buildTable(rows) {
+      if (!rows.length) { $results.innerHTML = '<p class="muted">No results.</p>'; return; }
+      const headers = Object.keys(rows[0]);
+      const thead = `<thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead>`;
+      const tbody = `<tbody>${rows.map(r=>`<tr>${headers.map(h=>`<td class="code">${esc(r[h])}</td>`).join('')}</tr>`).join('')}</tbody>`;
+      $results.innerHTML = `<table>${thead}${tbody}</table>`;
+    }
+
+    function toCSV(rows) {
+      const headers = Object.keys(rows[0]);
+      const lines = [headers.join(',')];
+      for (const r of rows) {
+        const line = headers.map(h => {
+          const v = String(r[h] ?? '');
+          if (v.includes('"') || v.includes(',') || v.includes('\n')) {
+            return '"' + v.replaceAll('"', '""') + '"';
+          }
+          return v;
+        }).join(',');
+        lines.push(line);
+      }
+      return lines.join('\n');
+    }
+
+    function download(filename, data, type) {
+      const blob = new Blob([data], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename; document.body.appendChild(a); a.click();
+      a.remove(); URL.revokeObjectURL(url);
+    }
+
+    function extractFromDoc(doc, selector, extract, attrName, limit) {
+      const nodes = Array.from(doc.querySelectorAll(selector));
+      const items = [];
+      const n = limit && limit > 0 ? Math.min(limit, nodes.length) : nodes.length;
+      for (let i = 0; i < n; i++) {
+        const el = nodes[i];
+        let value = '';
+        if (extract === 'text') value = el.textContent.trim();
+        else if (extract === 'html') value = el.innerHTML.trim();
+        else if (extract === 'href') value = el.getAttribute('href') || '';
+        else if (extract === 'src') value = el.getAttribute('src') || '';
+        else if (extract === 'attr') value = (attrName ? el.getAttribute(attrName) : '') || '';
+        items.push({ index: i, selector, extract, value });
+      }
+      return items;
+    }
+
+    async function fetchHTML(url, useProxy) {
+      const target = useProxy ? `https://cors.isomorphic-git.org/${url}` : url;
+      const res = await fetch(target, { headers: { 'Accept': 'text/html,*/*' } });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.text();
+    }
+
+    function parseHTML(html) {
+      const parser = new DOMParser();
+      return parser.parseFromString(html, 'text/html');
+    }
+
+    async function handleFetch() {
+      const { url, selector, extract, attrName, limit, useProxy } = readControls();
+      if (!url) return setStatus('Enter a URL to fetch.', 'warn');
+      if (!selector) return setStatus('Enter a CSS selector.', 'warn');
+      try {
+        setStatus('Fetching…');
+        const html = await fetchHTML(url, useProxy);
+        setStatus('Parsing…');
+        const doc = parseHTML(html);
+        const rows = extractFromDoc(doc, selector, extract, attrName, limit);
+        state.rows = rows; state.lastSource = url;
+        buildTable(rows);
+        setStatus(`Done. Extracted ${rows.length} items from ${new URL(url).hostname}.`, 'ok');
+      } catch (err) {
+        console.error(err);
+        setStatus(`Fetch failed: ${err.message} (Try enabling proxy or paste HTML)`, 'err');
+      }
+    }
+
+    function handleScrapeDom() {
+      const { selector, extract, attrName, limit } = readControls();
+      if (!selector) return setStatus('Enter a CSS selector.', 'warn');
+      const rows = extractFromDoc(document, selector, extract, attrName, limit);
+      state.rows = rows; state.lastSource = location.href;
+      buildTable(rows);
+      setStatus(`Scraped ${rows.length} items from this page.`, 'ok');
+    }
+
+    function handlePaste() {
+      qs('#pasteDialog').showModal();
+    }
+
+    function handleParseHTML(ev) {
+      ev?.preventDefault();
+      const html = qs('#pasteArea').value;
+      const { selector, extract, attrName, limit } = readControls();
+      if (!html.trim()) return setStatus('Paste some HTML first.', 'warn');
+      if (!selector) return setStatus('Enter a CSS selector.', 'warn');
+      const doc = parseHTML(html);
+      const rows = extractFromDoc(doc, selector, extract, attrName, limit);
+      state.rows = rows; state.lastSource = 'pasted-html';
+      buildTable(rows);
+      setStatus(`Parsed & extracted ${rows.length} items from pasted HTML.`, 'ok');
+      qs('#pasteDialog').close();
+    }
+
+    function exportCSV() {
+      if (!state.rows.length) return setStatus('Nothing to export.', 'warn');
+      const csv = toCSV(state.rows);
+      const name = `scrape-${Date.now()}.csv`;
+      download(name, csv, 'text/csv');
+      setStatus(`Exported ${state.rows.length} rows to ${name}.`, 'ok');
+    }
+
+    function exportJSON() {
+      if (!state.rows.length) return setStatus('Nothing to export.', 'warn');
+      const json = JSON.stringify({ source: state.lastSource, rows: state.rows }, null, 2);
+      const name = `scrape-${Date.now()}.json`;
+      download(name, json, 'application/json');
+      setStatus(`Exported ${state.rows.length} rows to ${name}.`, 'ok');
+    }
+
+    // Wire up controls
+    qs('#btnFetch').addEventListener('click', handleFetch);
+    qs('#btnScrapeDom').addEventListener('click', handleScrapeDom);
+    qs('#btnPaste').addEventListener('click', handlePaste);
+    qs('#btnParseHTML').addEventListener('click', handleParseHTML);
+    qs('#btnCSV').addEventListener('click', exportCSV);
+    qs('#btnJSON').addEventListener('click', exportJSON);
+    qs('#btnClear').addEventListener('click', () => { state.rows = []; buildTable([]); setStatus('Cleared.'); });
+
+    // Enable/disable custom attribute field
+    qs('#extract').addEventListener('change', (e) => {
+      const isAttr = e.target.value === 'attr';
+      const attr = qs('#attrName');
+      attr.disabled = !isAttr; if (isAttr) attr.focus();
+    });
+  </script>
+</body>
+</html>
